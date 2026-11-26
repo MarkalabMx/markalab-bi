@@ -164,7 +164,7 @@ export const GUIAS: Guia[] = [
     claves: ["argos", "copiloto", "ia", "inteligencia artificial", "chatgpt", "claude", "modelo"],
     ruta: "/copiloto",
     pasos: [
-      "Los hallazgos salen de un motor de nueve reglas, determinista y siempre disponible. Cada uno declara la regla que lo disparó y los números que la cumplieron.",
+      "Los hallazgos los calcula la plataforma sobre el corte, siempre con el mismo criterio. Cada uno trae el caso con sus cifras, la acción recomendada y su impacto en pesos y en piezas.",
       "Las preguntas las contesta un motor de consulta que calcula sobre el corte: entiende la medida, el periodo y de quién se habla, y da la cifra. Por ejemplo: sell-out de esta semana por cadena.",
       "Cuando hay un modelo de lenguaje conectado, redacta la respuesta con ese cálculo como evidencia. No calcula nada por su cuenta, por eso no puede inventar una cifra.",
       "La memoria: lo que el equipo marca como útil o descarta se guarda como una lección y entra al contexto de la siguiente consulta.",
@@ -233,6 +233,13 @@ export type Novedad = {
 };
 
 export const NOVEDADES: Novedad[] = [
+  {
+    fecha: "2026-11-26",
+    tipo: "Novedad",
+    titulo: "Acceso con usuario y contraseña",
+    cuerpo:
+      "La plataforma ya no se abre con solo tener la dirección: pide usuario y contraseña. La sesión dura una jornada y se cierra desde el botón Cerrar sesión, abajo a la izquierda.",
+  },
   {
     fecha: "2026-11-25",
     tipo: "Corrección",

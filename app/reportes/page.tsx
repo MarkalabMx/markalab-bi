@@ -16,9 +16,8 @@
 import { useMemo, useState } from "react";
 import { useBI } from "@/lib/store";
 import { CORTE, etiquetaPeriodo, fmt } from "@/lib/engine";
-import { Descarga, useBase } from "@/components/descarga";
-import { descargar } from "@/lib/excel";
-import { libroReporte, libroSimulador } from "@/lib/libros";
+import { Descarga } from "@/components/descarga";
+import { descargar } from "@/lib/servidor";
 import {
   DIMENSIONES,
   MEDIDAS,
@@ -70,8 +69,7 @@ const PLANTILLAS: Plantilla[] = [
 ];
 
 export default function Reportes() {
-  const { vista, periodo } = useBI();
-  const base = useBase();
+  const { vista, periodo, controles } = useBI();
   const [cfg, setCfg] = useState<Config>(PLANTILLAS[0].cfg);
   const [plantilla, setPlantilla] = useState("ejecutivo");
   const [cerrados, setCerrados] = useState<Set<string>>(new Set());
@@ -277,7 +275,8 @@ export default function Reportes() {
       <Descarga
         titulo="Este reporte en Excel"
         contenido="La tabla tal como está en pantalla, con sus indicadores y su gráfica. El simulador trae el corte completo con palancas sobre el sell-in: crecimiento, precio y umbral."
-        armar={() => libroReporte(base, r, cfg, plantilla)}
+        libro="reporte"
+        datos={{ cfg, vista: plantilla }}
         extra={
           <>
             <button className="btn ghost" onClick={bajarCSV} title="Datos crudos, sin formato ni gráficas">
@@ -285,7 +284,7 @@ export default function Reportes() {
             </button>
             <button
               className="btn ghost"
-              onClick={() => descargar(libroSimulador(base)).catch(() => alert("No se pudo generar el Excel."))}
+              onClick={() => descargar("simulador", controles).catch(() => alert("No se pudo generar el Excel."))}
             >
               Simulador del corte
             </button>

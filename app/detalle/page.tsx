@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useBI } from "@/lib/store";
-import { Descarga, useBase } from "@/components/descarga";
-import { libroDetalle } from "@/lib/libros";
+import { Descarga } from "@/components/descarga";
 import { Tile, Chip, Mono, Tabla, type Col } from "@/components/ui";
 import { Sparkline } from "@/components/charts";
 import { enPeriodo, etiquetaPeriodo, fmt, fracciones, moneyCorto, type Combo, type ClaseEstado } from "@/lib/engine";
@@ -14,7 +13,6 @@ export default function Detalle() {
   const { vista, periodo } = useBI();
   const fr = useMemo(() => fracciones(periodo), [periodo]);
   const rotulo = etiquetaPeriodo(periodo);
-  const base = useBase();
   const [busca, setBusca] = useState("");
   const [clase, setClase] = useState<ClaseEstado | "">("");
   const [orden, setOrden] = useState<Orden>("impacto");
@@ -225,7 +223,7 @@ export default function Detalle() {
       <Descarga
         titulo="El detalle en Excel"
         contenido="Cada combinación de tienda y modelo con su cobertura, excedente y clasificación en fórmula, más el tablero con indicadores y gráficas."
-        armar={() => libroDetalle(base)}
+        libro="detalle"
       />
     </div>
   );

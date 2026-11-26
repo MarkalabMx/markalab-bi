@@ -2,12 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useBI } from "@/lib/store";
-import { Descarga, useBase } from "@/components/descarga";
-import { libroHallazgos } from "@/lib/libros";
+import { Descarga } from "@/components/descarga";
 import { Tile } from "@/components/ui";
 import { ETIQUETA_SEVERIDAD, type Hallazgo, type Severidad } from "@/lib/copiloto";
 import { useArgos, pieDe, type Fuente } from "@/lib/argos";
-import type { TipoRespuesta } from "@/lib/consulta";
+import type { TipoRespuesta } from "@/lib/copiloto";
 import { fmt, moneyCorto } from "@/lib/engine";
 
 const TONO: Record<Severidad, string> = {
@@ -26,7 +25,6 @@ const SUGERIDAS = [
 
 export default function Copiloto() {
   const { bitacora, registrar } = useBI();
-  const alcanceLibro = useBase();
   const { preguntar: consultar, hallazgos } = useArgos();
   const [pregunta, setPregunta] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -259,8 +257,8 @@ export default function Copiloto() {
       <div className="card">
         <h3>Hallazgos priorizados</h3>
         <p className="sub">
-          Cada uno declara la regla que lo disparó. Abrir un hallazgo muestra la regla y el número
-          que la cumplió.
+          Ordenados del más grave al menos grave. Abrir un hallazgo muestra el caso con sus cifras
+          y lo que se recomienda hacer.
         </p>
         <div className="rows">
           {hallazgos.map((h) => (
@@ -325,8 +323,8 @@ export default function Copiloto() {
       ) : null}
       <Descarga
         titulo="Los hallazgos en Excel"
-        contenido="Cada hallazgo con su regla, su acción y su impacto en pesos, más el tablero con el valor por hallazgo y por área."
-        armar={() => libroHallazgos(alcanceLibro, hallazgos)}
+        contenido="Cada hallazgo con su acción y su impacto en pesos, más el tablero con el valor por hallazgo y por área."
+        libro="hallazgos"
       />
     </div>
   );
@@ -396,10 +394,6 @@ function HallazgoFila({
           <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
             <strong>Qué hacer: </strong>
             {h.accion}
-          </p>
-          <p style={{ margin: 0, fontSize: 11.5, color: "var(--ink-3)" }}>
-            <strong style={{ color: "var(--ink-2)" }}>Regla: </strong>
-            <code>{h.regla}</code>
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button className="btn sm" onClick={() => onDecidir("aceptada")}>

@@ -24,13 +24,11 @@ import {
   type Combo,
   type Top,
 } from "@/lib/engine";
-import { proyectar, ESCENARIOS_BASE } from "@/lib/plan";
-import { Descarga, useBase } from "@/components/descarga";
-import { libroResumen } from "@/lib/libros";
+import { ESCENARIOS_BASE } from "@/lib/plan";
+import { Descarga } from "@/components/descarga";
 
 export default function Resumen() {
-  const { data, vista, ind, filtro, periodo, setEstado } = useBI();
-  const base = useBase();
+  const { data, vista, ind, filtro, periodo, setEstado, plan } = useBI();
 
   const indice = ind.sellIn > 0 ? (ind.sellOut / ind.sellIn) * 100 : 0;
   const brecha = ind.sellIn - ind.sellOut;
@@ -135,11 +133,12 @@ export default function Resumen() {
     return [...sat, ...qui].sort((a, b) => b.impacto - a.impacto);
   }, [vista]);
 
+  // La comparación contra el canal corregido la calcula el servidor.
   const corregido = useMemo(() => {
-    const base = proyectar(ESCENARIOS_BASE[0], vista, ind.perdida, ind.capital);
-    const corr = proyectar(ESCENARIOS_BASE[2], vista, ind.perdida, ind.capital);
-    return { base, corr, delta: corr.ebitda - base.ebitda };
-  }, [vista, ind.perdida, ind.capital]);
+    const base = plan?.fabrica[ESCENARIOS_BASE[0].id]?.p;
+    const corr = plan?.fabrica[ESCENARIOS_BASE[2].id]?.p;
+    return base && corr ? { base, corr, delta: corr.ebitda - base.ebitda } : null;
+  }, [plan]);
 
   return (
     <div className="view">
@@ -350,6 +349,7 @@ export default function Resumen() {
           Comparación entre dejar la operación como está y el escenario que ataca la saturación.
           Los dos proyectan doce meses de sell-in, que es lo que la marca le vende a las cadenas.
         </p>
+        {corregido ? (
         <div className="tiles" style={{ marginTop: 12 }}>
           <Tile
             k="Sell-in sin cambiar nada"
@@ -379,6 +379,9 @@ export default function Resumen() {
             n="Sell-in que hoy no ocurre porque la tienda está en cero"
           />
         </div>
+        ) : (
+          <div className="empty">Calculando el plan</div>
+        )}
         <p className="note">
           El argumento no es empujar más producto. Es dejar de resurtir a las plazas que ya no
           pueden desplazar y resurtir donde hoy se pierde venta por quiebre.{" "}
@@ -412,7 +415,7 @@ export default function Resumen() {
       <Descarga
         titulo="El resumen en Excel"
         contenido="Tablero con indicadores en piezas y en monto, gráficas, sell-out y sell-in por cadena, modelo y estado, y el corte completo. El umbral es una celda viva."
-        armar={() => libroResumen(base)}
+        libro="resumen"
       />
     </div>
   );

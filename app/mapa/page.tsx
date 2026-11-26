@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useBI } from "@/lib/store";
-import { Descarga, useBase } from "@/components/descarga";
-import { libroMapa } from "@/lib/libros";
+import { Descarga } from "@/components/descarga";
 import { MapaMexico } from "@/components/mapa";
 import { MapaPleno, type Cual, type CorteMapa, type Origen } from "@/components/mapa-pleno";
 import { Tile, Chip, Mono, Drawer, Accion, Tabla, type Col } from "@/components/ui";
@@ -39,7 +38,6 @@ const dif = (hoy: number, antes: number, f: (n: number) => string) =>
 
 export default function Mapa() {
   const { vista, filtro, setEstado } = useBI();
-  const base = useBase();
   const [foco, setFoco] = useState<Foco>(null);
   const [tab, setTab] = useState<Pestana>("resueltas");
   /** El mapa que está a pantalla completa, y desde dónde creció. */
@@ -658,7 +656,7 @@ export default function Mapa() {
       <Descarga
         titulo="El mapa en Excel"
         contenido="Tablero con indicadores en piezas y en monto, los estados y las sucursales clasificados con fórmula, la comparación contra el corte anterior y el corte completo. El umbral es una celda viva."
-        armar={() => libroMapa(base)}
+        libro="mapa"
       />
     </div>
   );

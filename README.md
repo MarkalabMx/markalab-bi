@@ -6,6 +6,46 @@ Plataforma de inteligencia comercial y planeación integrada para marcas que ven
 
 ---
 
+## Acceso y caja negra (desde la v1.17)
+
+La plataforma no se abre con solo tener la dirección. Tiene dos mitades y solo
+una llega al navegador:
+
+| Dónde | Qué vive ahí |
+| --- | --- |
+| `servidor/` | El origen y la clasificación del corte, el modelo del plan, las reglas de los hallazgos, el motor de Argos, los libros y las plantillas de Excel, los usuarios y la firma de las sesiones. **Nunca viaja al navegador.** |
+| `lib/`, `components/`, `app/` | Las pantallas: filtros, sumas, tablas, gráficas y mapas. Piden al servidor lo ya calculado. |
+
+Regla que no se rompe: nada de `app/` (salvo `app/api/`), `components/` o `lib/`
+importa de `servidor/`.
+
+**El portero** (`middleware.ts`) revisa cada petición. Sin sesión válida no sale
+ni una pantalla, ni un dato, ni un libro, ni el código JavaScript: lo único
+visible es `/acceso`, que es HTML puro. Cada ruta de `/api` vuelve a comprobar
+la sesión por su cuenta (`servidor/guardia.ts`).
+
+**Usuarios.** Están en `servidor/usuarios.json` con la huella de su contraseña
+(scrypt), no la contraseña. Para crear, renovar o cambiar uno:
+
+    node herramientas/acceso/usuario.mjs <usuario> <markalab|demo> "<nombre>" <AAAA-MM-DD|nunca>
+
+Imprime el renglón que va en ese archivo (o en la variable `BI_USUARIOS` de
+Vercel, que manda sobre el archivo) y la contraseña, una sola vez. El rol
+`demo` lleva marca de agua y candados de pantalla; `markalab` no.
+
+**Sesiones.** Duran ocho horas, van en una galleta `HttpOnly`, `Secure`,
+`SameSite=Lax`, firmada con `BI_SECRETO`. Cambiar esa variable cierra todas las
+sesiones. Cambiar la contraseña de un usuario cierra las suyas.
+
+**Registro.** Cada acceso, intento fallido, bloqueo, salida y descarga de Excel
+queda en los registros de Vercel (Logs) como una línea JSON que empieza con
+`{"mlbi":`.
+
+**Pruebas de intrusión.** `herramientas/seguridad/intrusion.mjs` recorre más de
+trescientos intentos: páginas, código y datos sin sesión, rutas torcidas,
+cabeceras falsas, sellos falsificados, peticiones desde otro sitio, entradas
+hostiles y bloqueo por intentos. Tiene que terminar en `FALLAN 0`.
+
 ## Levantar en local
 
 ```bash
@@ -77,7 +117,7 @@ Sin estas variables la plataforma funciona completa: el copiloto responde con su
 
 Dos capas, y el orden importa.
 
-**1. Motor de reglas** (`lib/copiloto.ts`). Determinista, explicable y siempre disponible. Nueve reglas que leen el corte y producen hallazgos con su impacto en pesos. Cada hallazgo declara la regla que lo disparó y los números que la cumplieron: en la pantalla se puede abrir y ver la regla literal.
+**1. Motor de reglas** (`servidor/copiloto.ts`). Determinista, explicable y siempre disponible. Nueve reglas que leen el corte y producen hallazgos con su impacto en pesos. Cada hallazgo declara la regla que lo disparó y los números que la cumplieron: en la pantalla se puede abrir y ver la regla literal.
 
 **2. Modelo de lenguaje vía n8n** (`app/api/copiloto/route.ts`). Redacta, prioriza y contesta preguntas abiertas **sobre los hallazgos que la capa 1 ya calculó**. No inventa cifras porque no las calcula: las recibe.
 
@@ -165,7 +205,7 @@ sell-out del periodo   = piezas vendidas al público, del día al día elegido  
 sell-in del periodo    = piezas resurtidas a las cadenas, del día al día      ($ a precio de venta a la cadena)
 ```
 
-Propagación del modelo de planeación (`lib/plan.ts`):
+Propagación del modelo de planeación (`servidor/plan.ts`):
 
 ```
 piezas   = sell-in base × crecimiento × efecto precio × servicio × mercadotecnia × anaquel
@@ -207,7 +247,6 @@ lib/
   copiloto.ts   Motor de reglas y contexto que se envía al modelo
   geo.ts        Geometría de los 32 estados (generado, no editar a mano)
   store.tsx     Estado global: filtros, escenario activo, bitácora
-  fuente.ts     La costura entre la demostración y un cliente real
 scripts/        verificar.sh: una sola orden antes de cada despliegue
 ```
 

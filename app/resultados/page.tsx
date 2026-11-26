@@ -5,27 +5,22 @@ import { useBI } from "@/lib/store";
 import { Tile } from "@/components/ui";
 import { ReferenciaSellOut } from "@/components/referencia";
 import { fmt, moneyCorto, pct } from "@/lib/engine";
-import { proyectar, estadoResultados, CAMPOS_SUPUESTO } from "@/lib/plan";
-import { Descarga, useBase } from "@/components/descarga";
-import { libroEscenario } from "@/lib/libros";
+import { CAMPOS_SUPUESTO } from "@/lib/plan";
+import { Descarga } from "@/components/descarga";
 
 export default function Resultados() {
-  const { vista, ind, escenarios, escenarioId, setEscenarioId } = useBI();
-  const base = useBase();
+  const { escenarios, escenarioId, setEscenarioId, plan: calculado } = useBI();
   const activo = escenarios.find((e) => e.id === escenarioId) ?? escenarios[0];
   const plan = escenarios.find((e) => e.id === "plan")!;
 
-  const p = useMemo(
-    () => proyectar(activo, vista, ind.perdida, ind.capital),
-    [activo, vista, ind.perdida, ind.capital]
-  );
-  const pPlan = useMemo(
-    () => proyectar(plan, vista, ind.perdida, ind.capital),
-    [plan, vista, ind.perdida, ind.capital]
-  );
-
-  const renglones = useMemo(() => estadoResultados(p), [p]);
-  const renglonesPlan = useMemo(() => estadoResultados(pPlan), [pPlan]);
+  // El estado de resultados lo calcula el servidor.
+  const a = calculado?.por[activo.id];
+  const b = calculado?.por[plan.id];
+  if (!calculado || !a || !b) return <div className="view"><div className="card"><div className="empty">Calculando el plan</div></div></div>;
+  const p = a.p;
+  const pPlan = b.p;
+  const renglones = a.pl;
+  const renglonesPlan = b.pl;
   const piezasQ = [0, 1, 2, 3].map((i) =>
     p.unidadesMes.slice(i * 3, i * 3 + 3).reduce((a, b) => a + b, 0)
   );
@@ -212,7 +207,8 @@ export default function Resultados() {
               </thead>
               <tbody>
                 {escenarios.map((e) => {
-                  const q = proyectar(e, vista, ind.perdida, ind.capital);
+                  const q = calculado.por[e.id]?.p;
+                  if (!q) return null;
                   return (
                     <tr
                       key={e.id}
@@ -288,7 +284,7 @@ export default function Resultados() {
       <Descarga
         titulo="El estado de resultados en Excel"
         contenido="El modelo del plan sobre sell-in, en fórmulas: los nueve supuestos son celdas vivas y recalculan el P&L por trimestre, el EBITDA y la comparación contra los demás escenarios."
-        armar={() => libroEscenario(base, activo, escenarios)}
+        libro="escenario"
       />
     </div>
   );

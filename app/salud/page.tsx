@@ -2,14 +2,12 @@
 
 import { useMemo } from "react";
 import { useBI } from "@/lib/store";
-import { Descarga, useBase } from "@/components/descarga";
-import { libroSalud } from "@/lib/libros";
+import { Descarga } from "@/components/descarga";
 import { Tile, Chip, Mono } from "@/components/ui";
 import { fmt, moneyCorto, pct, CORTE, PARAMS } from "@/lib/engine";
 
 export default function Salud() {
   const { data, vista, ind } = useBI();
-  const alcanceLibro = useBase();
 
   const porCadena = useMemo(() => {
     return data.cadenas
@@ -186,91 +184,14 @@ export default function Salud() {
         </div>
       </div>
 
-      <div className="card">
-        <h3>Trazabilidad del cálculo</h3>
-        <p className="sub">
-          Las definiciones que sostienen cada cifra de la plataforma. Están aquí para que se puedan
-          discutir en la junta en vez de creerlas.
-        </p>
-        <div className="tablewrap" style={{ maxHeight: "none" }}>
-          <table>
-            <thead>
-              <tr>
-                <th>Métrica</th>
-                <th>Fórmula</th>
-                <th>Nota</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                [
-                  "Desplazamiento semanal",
-                  `Suma del sell-out de las últimas ${PARAMS.ventana} semanas ÷ ${PARAMS.ventana}`,
-                  "Promedio y no última semana, para que una buena o mala semana no distorsione",
-                ],
-                [
-                  "Semanas de cobertura",
-                  "Existencia ÷ desplazamiento semanal",
-                  "Si el desplazamiento es menor a 0.05 se marca ∞: hay producto que nadie compra",
-                ],
-                [
-                  "Piezas sobre umbral",
-                  "Existencia − (desplazamiento × umbral)",
-                  `Umbral configurable en la barra superior, hoy en ${fmt(PARAMS.umbral)} semanas`,
-                ],
-                [
-                  "Capital inmovilizado",
-                  "Piezas sobre umbral × costo unitario",
-                  "Al precio al que la marca le vende a la cadena, no a precio de lista",
-                ],
-                [
-                  "Venta perdida semanal",
-                  "Desplazamiento × precio de lista",
-                  "Solo en combinaciones con existencia en cero y desplazamiento probado. Es un techo",
-                ],
-                [
-                  "Sell-out del periodo",
-                  "Piezas que las cadenas vendieron al público, del día al día elegido",
-                  "En pesos va a precio de lista. Es lo que ya se vendió, nada más",
-                ],
-                [
-                  "Sell-in del periodo",
-                  "Piezas que la marca le resurtió a las cadenas, del día al día elegido",
-                  "En pesos va al precio de venta a la cadena. Sobre esto corren los escenarios",
-                ],
-                [
-                  "Resurtido sugerido",
-                  `Stock objetivo (${PARAMS.diasObjetivo} días) − existencia − tránsito`,
-                  "Nunca negativo y nunca mayor que la brecha. No genera ni envía órdenes",
-                ],
-                [
-                  "Impacto en pesos",
-                  "Capital inmovilizado + venta perdida × 4 semanas",
-                  "La métrica con la que se ordena todo lo accionable",
-                ],
-              ].map(([m, f, n]) => (
-                <tr key={m}>
-                  <td className="name">
-                    <strong>{m}</strong>
-                  </td>
-                  <td style={{ whiteSpace: "normal" }}>
-                    <code>{f}</code>
-                  </td>
-                  <td style={{ whiteSpace: "normal", color: "var(--ink-2)" }}>{n}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className="note">
+      <p className="note">
           Datos de demostración construidos sobre la estructura real del canal departamental
           mexicano. No corresponden a cifras de ninguna empresa ni de ninguna cadena.
-        </p>
-      </div>
+      </p>
       <Descarga
         titulo="La salud del dato en Excel"
         contenido="Qué sucursales entregan sell-out y cuáles no, por cadena, con indicadores y gráficas."
-        armar={() => libroSalud(alcanceLibro)}
+        libro="salud"
       />
     </div>
   );

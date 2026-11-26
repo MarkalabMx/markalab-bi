@@ -43,6 +43,7 @@ export function Filtros() {
     setGenero,
     setMaterial,
     setUmbral,
+    umbralPedido,
     limpiar,
   } = useBI();
 
@@ -132,7 +133,7 @@ export function Filtros() {
 
       <span className="puesto umbral" title="Semanas de cobertura sobre las que una combinación se considera saturada">
         <b>Umbral</b>
-        {filtro.umbral} semanas
+        {umbralPedido} semanas
       </span>
 
       <Periodo />
@@ -274,7 +275,7 @@ export function Filtros() {
               <label className="sel">
                 <span>Umbral de cobertura</span>
                 <select
-                  value={filtro.umbral}
+                  value={umbralPedido}
                   onChange={(e) => setUmbral(Number(e.target.value))}
                 >
                   {[8, 10, 12, 14, 16].map((u) => (

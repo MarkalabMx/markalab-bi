@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { exigir, cuerpoDe } from "@/servidor/guardia";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,17 +32,15 @@ function destino(): string | null {
 }
 
 export async function POST(req: NextRequest) {
+  const s = await exigir(req, { tope: [200, 60 * 60 * 1000], nombre: "aprender" });
+  if (s instanceof Response) return s;
   const url = destino();
   if (!url) {
     return NextResponse.json({ guardado: false, motivo: "sin-configurar" });
   }
 
-  let cuerpo: Record<string, unknown>;
-  try {
-    cuerpo = (await req.json()) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ guardado: false, motivo: "peticion-invalida" }, { status: 400 });
-  }
+  const cuerpo = await cuerpoDe(req, 16 * 1024);
+  if (!cuerpo) return NextResponse.json({ guardado: false, motivo: "peticion-invalida" }, { status: 400 });
 
   const ctrl = new AbortController();
   const reloj = setTimeout(() => ctrl.abort(), TIEMPO_LIMITE);
@@ -57,6 +56,7 @@ export async function POST(req: NextRequest) {
       headers: cabeceras,
       body: JSON.stringify({
         ...cuerpo,
+        usuario: s.u,
         cliente_id: Number(process.env.BI_CLIENTE_ID ?? 0),
       }),
       signal: ctrl.signal,

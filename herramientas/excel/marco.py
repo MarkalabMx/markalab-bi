@@ -46,7 +46,7 @@ import os
 
 # Las rutas salen de dónde está este archivo, no de una máquina en particular.
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-DESTINO = os.path.join(RAIZ, "public", "plantillas") + os.sep
+DESTINO = os.path.join(RAIZ, "servidor", "plantillas") + os.sep
 FILAS = 5000
 PRIMERA = 2
 

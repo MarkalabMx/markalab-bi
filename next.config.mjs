@@ -1,12 +1,15 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  /* Las plantillas de Excel viven en public/ y la ruta /api/excel las lee del
-     disco. En Vercel, lo que está en public/ se sirve desde la red de
-     distribución y no viaja con la función a menos que se le diga. Sin esta
-     línea la descarga funciona en la máquina de uno y falla desplegada. */
+  /* Nada que ayude a leer el código desde fuera: sin mapas de fuente y sin la
+     cabecera que anuncia con qué está hecho. */
+  productionBrowserSourceMaps: false,
+  poweredByHeader: false,
+  /* Las plantillas de Excel viven en servidor/plantillas, fuera de public/:
+     nadie las baja por URL. La ruta /api/excel las lee del disco, y hay que
+     decirle a Vercel que viajen con esa función. */
   outputFileTracingIncludes: {
-    "/api/excel": ["./public/plantillas/**"],
+    "/api/excel": ["./servidor/plantillas/**"],
   },
 };
 export default nextConfig;

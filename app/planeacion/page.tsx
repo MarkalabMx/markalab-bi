@@ -3,13 +3,12 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { useBI } from "@/lib/store";
-import { Descarga, useBase } from "@/components/descarga";
-import { libroEscenario } from "@/lib/libros";
+import { Descarga } from "@/components/descarga";
 import { Tile } from "@/components/ui";
 import { ReferenciaSellOut } from "@/components/referencia";
 import { Treemap, Columnas } from "@/components/charts";
 import { fmt, money, moneyCorto, pct } from "@/lib/engine";
-import { proyectar, CAMPOS_SUPUESTO, MESES, ESCENARIOS_BASE } from "@/lib/plan";
+import { CAMPOS_SUPUESTO, MESES, ESCENARIOS_BASE } from "@/lib/plan";
 
 export default function Planeacion() {
   const {
@@ -20,20 +19,16 @@ export default function Planeacion() {
     setEscenarioId,
     actualizarEscenario,
     reiniciarEscenario,
+    plan,
   } = useBI();
-  const alcanceLibro = useBase();
 
   const activo = escenarios.find((e) => e.id === escenarioId) ?? escenarios[0];
   const base = escenarios.find((e) => e.id === "base")!;
 
-  const p = useMemo(
-    () => proyectar(activo, vista, ind.perdida, ind.capital),
-    [activo, vista, ind.perdida, ind.capital]
-  );
-  const pBase = useMemo(
-    () => proyectar(base, vista, ind.perdida, ind.capital),
-    [base, vista, ind.perdida, ind.capital]
-  );
+  // La proyección la calcula el servidor con los supuestos que estén puestos.
+  const p = plan?.por[activo.id]?.p;
+  const pBase = plan?.por[base.id]?.p;
+  if (!p || !pBase) return <div className="view"><div className="card"><div className="empty">Calculando el plan</div></div></div>;
 
   const d = {
     ingreso: p.ingreso - pBase.ingreso,
@@ -398,16 +393,14 @@ export default function Planeacion() {
           </table>
         </div>
         <p className="note">
-          Cifras de demostración. Las fórmulas de propagación están declaradas en el código y son
-          discutibles renglón por renglón: piezas de sell-in = sell-in actual × crecimiento × efecto
-          precio × servicio × mercadotecnia. El margen de la marca sobre su precio de venta a la
-          cadena es un supuesto de la demostración.
+          Cifras de demostración. El margen de la marca sobre su precio de venta a la cadena es un
+          supuesto de la demostración.
         </p>
       </div>
       <Descarga
         titulo="El escenario en Excel"
         contenido="El modelo del plan sobre sell-in, en fórmulas: los nueve supuestos son celdas vivas y recalculan piezas por mes, P&L por trimestre y EBITDA."
-        armar={() => libroEscenario(alcanceLibro, activo, escenarios)}
+        libro="escenario"
       />
     </div>
   );

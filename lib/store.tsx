@@ -16,9 +16,9 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
-import { cargarCorte } from "./fuente";
+import { pedir } from "./servidor";
+import { CADENAS, COLECCIONES, ESTADOS, SUCURSALES, coleccionPorId, modeloPorSku, sucursalPorClave } from "./catalog";
 import {
-  derivar,
   filtrar,
   indicadores,
   periodoDe,
@@ -29,7 +29,35 @@ import {
   type Indicadores,
   type Periodo,
 } from "./engine";
-import { ESCENARIOS_BASE, type Escenario } from "./plan";
+import { ESCENARIOS_BASE, type Escenario, type Proyeccion, type RenglonPL } from "./plan";
+import type { Hallazgo } from "./copiloto";
+
+/** Lo que el servidor devuelve de un escenario: su proyección y su estado de resultados. */
+export type PlanDe = { p: Proyeccion; pl: RenglonPL[] };
+export type Plan = { por: Record<string, PlanDe>; fabrica: Record<string, PlanDe> };
+/** El estado de los controles: es lo único que el navegador le manda al servidor. */
+export type EstadoControles = { filtro: Filtro; escenarios: Escenario[]; escenarioId: string; bitacora: Decision[] };
+
+type Empacado = { campos: string[]; combos: unknown[][]; serie: Dataset["serie"] };
+
+/** Arma el corte que llega del servidor con la forma que usan las pantallas. */
+function desempacar(e: Empacado): Dataset {
+  const combos = e.combos.map((f) => {
+    const c: Record<string, unknown> = {
+      id: f[0],
+      sucursal: sucursalPorClave(f[1] as string),
+      coleccion: coleccionPorId(f[2] as string),
+      modelo: modeloPorSku(f[3] as string),
+      clase: f[4],
+      claseAnt: f[5],
+      hist: f[6],
+      hin: f[7],
+    };
+    e.campos.forEach((k, i) => (c[k] = f[8 + i]));
+    return c as unknown as Combo;
+  });
+  return { combos, serie: e.serie, cadenas: CADENAS, colecciones: COLECCIONES, estados: ESTADOS, sucursales: SUCURSALES };
+}
 
 type Ctx = {
   data: Dataset;
@@ -62,6 +90,14 @@ type Ctx = {
   /** Decisiones tomadas sobre alertas: alimenta al copiloto. */
   bitacora: Decision[];
   registrar: (d: Omit<Decision, "sello">) => void;
+  /** El umbral que se pidió; `filtro.umbral` es el del corte que ya llegó. */
+  umbralPedido: number;
+  /** La proyección de cada escenario, calculada en el servidor. Nula mientras llega la primera. */
+  plan: Plan | null;
+  /** Los hallazgos del corte, calculados en el servidor. */
+  hallazgos: Hallazgo[];
+  /** Lo que se le manda al servidor en cada petición. */
+  controles: EstadoControles;
 };
 
 export type Decision = {
@@ -75,11 +111,12 @@ export type Decision = {
 
 const C = createContext<Ctx | null>(null);
 
+const VACIO: Dataset = { combos: [], serie: [], cadenas: CADENAS, colecciones: COLECCIONES, estados: ESTADOS, sucursales: SUCURSALES };
+
 export function Proveedor({ children }: { children: ReactNode }) {
-  /* La fuente se decide en lib/fuente.ts, que es la única costura entre la
-     demostración y un cliente real. Aquí no se sabe de dónde vienen los datos
-     ni hace falta saberlo. */
-  const data = useMemo(() => cargarCorte(), []);
+  /* El corte llega del servidor ya clasificado. Aquí no se genera ni se
+     deriva nada: se pide con el umbral puesto y se pinta. */
+  const [corte, setCorte] = useState<{ data: Dataset; umbral: number } | null>(null);
   const [cadena, setCadenaRaw] = useState("");
   const [marca, setMarcaRaw] = useState("");
   const [coleccion, setColeccionRaw] = useState("");
@@ -96,11 +133,20 @@ export function Proveedor({ children }: { children: ReactNode }) {
   const [tema, setTemaRaw] = useState<"auto" | "light" | "dark">("auto");
   const [bitacora, setBitacora] = useState<Decision[]>([]);
 
-  // El umbral reclasifica todas las combinaciones en el momento.
-  const combos = useMemo(() => {
-    for (const c of data.combos) derivar(c, umbral);
-    return data.combos;
-  }, [data, umbral]);
+  // Cambiar el umbral pide el corte otra vez: la reclasificación ocurre en el servidor.
+  useEffect(() => {
+    let vivo = true;
+    pedir<Empacado>(`/api/corte?umbral=${umbral}`)
+      .then((e) => vivo && setCorte({ data: desempacar(e), umbral }))
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [umbral]);
+  const data = corte?.data ?? VACIO;
+  const combos = data.combos;
+  const umbralPedido = umbral;
+  const umbralVigente = corte?.umbral ?? umbral;
 
   const filtro: Filtro = useMemo(
     () => ({
@@ -112,11 +158,11 @@ export function Proveedor({ children }: { children: ReactNode }) {
       modelo,
       genero,
       material,
-      umbral,
+      umbral: umbralVigente,
       desde: desde || undefined,
       hasta: hasta || undefined,
     }),
-    [estado, ciudad, cadena, marca, coleccion, modelo, genero, material, umbral, desde, hasta]
+    [estado, ciudad, cadena, marca, coleccion, modelo, genero, material, umbralVigente, desde, hasta]
   );
   const periodo = useMemo(() => periodoDe({ desde: desde || undefined, hasta: hasta || undefined }), [desde, hasta]);
   const setPeriodo = useCallback((d: string, h: string) => {
@@ -206,7 +252,47 @@ export function Proveedor({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const controles: EstadoControles = useMemo(
+    () => ({ filtro, escenarios, escenarioId, bitacora }),
+    [filtro, escenarios, escenarioId, bitacora]
+  );
+
+  /* El plan y los hallazgos se piden cada vez que cambia algo de lo que
+     dependen. Mientras llega la respuesta se sigue viendo la anterior. */
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [hallazgos, setHallazgos] = useState<Hallazgo[]>([]);
+  useEffect(() => {
+    if (!corte) return;
+    const ctrl = new AbortController();
+    const reloj = setTimeout(() => {
+      pedir<Plan>("/api/plan", { estado: { filtro, escenarios } }, ctrl.signal)
+        .then(setPlan)
+        .catch(() => undefined);
+    }, 90);
+    return () => {
+      clearTimeout(reloj);
+      ctrl.abort();
+    };
+  }, [corte, filtro, escenarios]);
+  useEffect(() => {
+    if (!corte) return;
+    const ctrl = new AbortController();
+    const reloj = setTimeout(() => {
+      pedir<{ hallazgos: Hallazgo[] }>("/api/hallazgos", { estado: { filtro, bitacora } }, ctrl.signal)
+        .then((d) => setHallazgos(d.hallazgos))
+        .catch(() => undefined);
+    }, 90);
+    return () => {
+      clearTimeout(reloj);
+      ctrl.abort();
+    };
+  }, [corte, filtro, bitacora]);
+
   const valor: Ctx = {
+    umbralPedido,
+    plan,
+    hallazgos,
+    controles,
     data,
     vista,
     ind,
@@ -234,7 +320,18 @@ export function Proveedor({ children }: { children: ReactNode }) {
     registrar,
   };
 
-  return <C.Provider value={valor}>{children}</C.Provider>;
+  return (
+    <C.Provider value={valor}>
+      {corte ? (
+        children
+      ) : (
+        <div className="cargando-corte" role="status">
+          <span className="cargando-punto" />
+          Cargando el corte
+        </div>
+      )}
+    </C.Provider>
+  );
 }
 
 export function useBI() {

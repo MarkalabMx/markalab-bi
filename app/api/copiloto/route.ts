@@ -1,5 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { VERSION } from "@/lib/version";
+import { CORTE } from "@/lib/engine";
+import { alcance } from "@/lib/pantallas";
+import { exigir, cuerpoDe, negar, responder as contestar, ritmo, anotar } from "@/servidor/guardia";
+import { secretoDeFabrica } from "@/servidor/sesion";
+import { estadoDe, baseDe } from "@/servidor/estado";
+import { analizar, construirContexto } from "@/servidor/copiloto";
+import { proyectar } from "@/servidor/plan";
+import { responder as calcular, resumenDatos, type Entorno, type Hilo, type PlanActivo } from "@/servidor/consulta";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -90,35 +98,105 @@ El de un consultor senior que ya revisó los números y va al grano. Directo, es
 type Cuerpo = Record<string, unknown>;
 
 /** Qué camino hay configurado. La página lo pregunta una vez, al abrir. */
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const s = await exigir(req);
+  if (s instanceof Response) return s;
   const p = proveedor();
-  return NextResponse.json({
+  const modelo = p ? "directo" : process.env.N8N_WEBHOOK_URL ? "n8n" : null;
+  // Con qué modelo y con qué llave corre es asunto de MarkaLab, no del invitado.
+  if (s.r !== "markalab") return contestar({ version: VERSION, modelo });
+  return contestar({
     version: VERSION,
-    modelo: p ? "directo" : process.env.N8N_WEBHOOK_URL ? "n8n" : null,
-    // Qué proveedor y qué modelo, nunca la llave: sirve para confirmar desde
-    // el navegador que la variable de Vercel sí llegó al despliegue.
+    modelo,
     proveedor: p,
     nombre: p ? modeloDe(p) : null,
+    aviso: secretoDeFabrica() ? "BI_SECRETO no está puesta en Vercel: las sesiones se firman con la llave de fábrica." : null,
   });
 }
 
+const corto = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001f]/g, " ").slice(0, n) : "");
+
+/**
+ * Una pregunta a Argos. El navegador manda la pregunta y el estado de sus
+ * controles; el cálculo sobre el corte, los hallazgos y la llamada al modelo
+ * ocurren aquí.
+ */
 export async function POST(req: NextRequest) {
-  let cuerpo: Cuerpo;
+  const s = await exigir(req, { tope: [600, 60 * 60 * 1000], nombre: "argos" });
+  if (s instanceof Response) return s;
+  const cuerpo = await cuerpoDe(req, 48 * 1024);
+  if (!cuerpo) return negar(400, "peticion-invalida");
+  const pregunta = corto(cuerpo.pregunta, 600).trim();
+  if (!pregunta) return negar(400, "sin-pregunta");
+
+  const e = estadoDe(cuerpo.estado);
+  const b = baseDe(e.filtro);
+  const hallazgos = analizar(b.vista, b.ind, e.filtro.umbral, e.bitacora);
+  const todas = e.escenarios.map((x) => ({ e: x, p: proyectar(x, b.vista, b.ind.perdida, b.ind.capital) }));
+  const a = todas.find((t) => t.e.id === e.escenarioId) ?? todas[0];
+  const plan: PlanActivo | undefined = a && {
+    nombre: a.e.nombre,
+    unidades: a.p.unidades,
+    ingreso: a.p.ingreso,
+    margenBruto: a.p.margenBruto,
+    margenPct: a.p.margenPct,
+    ebitda: a.p.ebitda,
+    ebitdaPct: a.p.ebitdaPct,
+    otros: todas
+      .filter((t) => t !== a)
+      .map((t) => ({ nombre: t.e.nombre, ebitda: t.p.ebitda, ebitdaPct: t.p.ebitdaPct, ingreso: t.p.ingreso, unidades: t.p.unidades })),
+  };
+  const entorno: Entorno = {
+    vista: b.vista, todos: b.data.combos, data: b.data, hallazgos, umbral: e.filtro.umbral,
+    alcance: alcance(e.filtro), plan, periodo: b.periodo,
+  };
+
+  // De qué se venía hablando, para entender un "¿y en Sears?". Lo guarda el navegador y lo devuelve.
+  let hilo: Hilo | undefined;
   try {
-    cuerpo = (await req.json()) as Cuerpo;
+    const h = cuerpo.hilo;
+    if (h && typeof h === "object" && JSON.stringify(h).length < 2000) hilo = h as Hilo;
   } catch {
-    return NextResponse.json({ fuente: "local", motivo: "peticion-invalida", ms: 0 }, { status: 400 });
+    hilo = undefined;
   }
+  let local: ReturnType<typeof calcular>;
+  try {
+    local = calcular(pregunta, entorno, hilo);
+  } catch {
+    local = calcular(pregunta, entorno);
+  }
+  const directa = { texto: local.texto, fuente: "calculo" as const, ms: 0, tipo: local.tipo, hilo: local.hilo ?? hilo ?? null };
 
   const quien = proveedor();
-  if (quien) {
-    const r = await directo(cuerpo, quien);
-    // Si el camino directo falla y hay n8n, se intenta n8n antes de rendirse.
-    if (r.fuente !== "local" || !process.env.N8N_WEBHOOK_URL) return NextResponse.json(r);
-  }
-  if (process.env.N8N_WEBHOOK_URL) return NextResponse.json(await porN8n(cuerpo, process.env.N8N_WEBHOOK_URL));
+  const n8n = process.env.N8N_WEBHOOK_URL;
+  if (!quien && !n8n) return contestar(directa);
+  // El modelo cuesta: el invitado tiene un tope diario. Pasado el tope, Argos sigue contestando con su cálculo.
+  if (s.r !== "markalab" && !ritmo(`modelo:${s.u}`, 80, 24 * 60 * 60 * 1000)) return contestar(directa);
 
-  return NextResponse.json({ fuente: "local", motivo: "sin-configurar", detalle: "Sin modelo conectado en este ambiente.", ms: 0 });
+  const pantalla = (cuerpo.pantalla && typeof cuerpo.pantalla === "object" ? cuerpo.pantalla : {}) as Record<string, unknown>;
+  const historial = (Array.isArray(cuerpo.historial) ? cuerpo.historial : []).slice(-6).flatMap((t) => {
+    const x = t as Record<string, unknown>;
+    return x && (x.de === "usuario" || x.de === "agente") ? [{ de: x.de, texto: corto(x.texto, 1500) }] : [];
+  });
+  const paraModelo: Cuerpo = {
+    ...construirContexto(hallazgos, b.ind, e.filtro.umbral, CORTE.etiqueta, e.bitacora, pregunta),
+    sesion: corto(cuerpo.sesion, 40),
+    pantalla: { clave: corto(pantalla.clave, 40), titulo: corto(pantalla.titulo, 80) },
+    escenario: plan?.nombre,
+    calculo: { tipo: local.tipo, texto: local.texto },
+    datos: resumenDatos(entorno),
+    historial,
+  };
+
+  type Salida = { fuente: string; respuesta?: string; ms: number; motivo?: string; detalle?: string };
+  let r: Salida | null = quien ? await directo(paraModelo, quien) : null;
+  if ((!r || r.fuente === "local") && n8n) r = await porN8n(paraModelo, n8n);
+  if (r && (r.fuente === "modelo" || r.fuente === "n8n") && r.respuesta) {
+    return contestar({ ...directa, texto: String(r.respuesta), fuente: "modelo" as const, ms: r.ms });
+  }
+  // Por qué falló el modelo se queda en los registros del servidor; al navegador no le toca.
+  if (r && r.fuente === "local") anotar("argos-sin-modelo", { motivo: r.motivo, detalle: r.detalle });
+  return contestar({ ...directa, caido: true });
 }
 
 /* ------------------------------------------------------------------ *

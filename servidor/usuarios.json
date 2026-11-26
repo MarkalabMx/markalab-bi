@@ -1,0 +1,18 @@
+[
+  {
+    "usuario": "markalab",
+    "nombre": "MarkaLab",
+    "rol": "markalab",
+    "sal": "62250e2476901ec811a0b1350905a626",
+    "hash": "97bb5f8492a8b4e260cd755ce357364a19090995c155f76f2ee0c657931a3cc7",
+    "vence": null
+  },
+  {
+    "usuario": "demo",
+    "nombre": "Invitado",
+    "rol": "demo",
+    "sal": "1295444c68b57eb44c970f7e476d3d6a",
+    "hash": "ee29ad0e6503c4d8f445aa8dee592ab509b9de1da5babc82578b069ec2cd6c45",
+    "vence": "2026-12-11T23:59:59-06:00"
+  }
+]

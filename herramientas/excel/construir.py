@@ -30,7 +30,7 @@ import os
 
 from marco import RAIZ
 
-MANIFIESTO = os.path.join(RAIZ, "lib", "plantillas.json")
+MANIFIESTO = os.path.join(RAIZ, "servidor", "plantillas.json")
 CURVA = [0.74, 0.7, 0.82, 0.88, 1.18, 0.9, 0.86, 0.84, 0.88, 0.96, 1.12, 2.02]
 MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
 

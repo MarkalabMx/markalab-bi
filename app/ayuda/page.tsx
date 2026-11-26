@@ -16,7 +16,7 @@ import Link from "next/link";
 import { Tile } from "@/components/ui";
 import { CaraAgente, AGENTE } from "@/components/agente";
 import { useArgos, pieDe, type Fuente } from "@/lib/argos";
-import type { TipoRespuesta } from "@/lib/consulta";
+import type { TipoRespuesta } from "@/lib/copiloto";
 import { fmt } from "@/lib/engine";
 import { GUIAS, NOVEDADES, buscarGuias } from "@/lib/ayuda";
 

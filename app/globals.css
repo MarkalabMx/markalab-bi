@@ -2654,3 +2654,82 @@ table tr.gran td {
   border-top: 2px solid var(--axis);
   background: var(--surface-2);
 }
+
+/* ---------------------------------------------------------------------------
+   Acceso y candados
+   --------------------------------------------------------------------------- */
+.cargando-corte {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.cargando-punto {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: latido 1s ease-in-out infinite;
+}
+@keyframes latido {
+  50% { opacity: 0.25; transform: scale(0.7); }
+}
+.foot .quien {
+  font-weight: 600;
+  color: var(--chrome-ink);
+}
+.foot-botones {
+  display: flex;
+  gap: 6px;
+}
+.foot-botones .btn {
+  flex: 1;
+  background: transparent;
+  color: var(--chrome-ink-2);
+  border-color: rgba(255, 255, 255, 0.15);
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: nowrap;
+}
+.marca-agua {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  background-repeat: repeat;
+}
+.cubierta {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483600;
+  background: #1e2a4a;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.cubierta span { color: #aab4cc; font-size: 13px; }
+html.candado, html.candado body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+html.candado input, html.candado textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+@media print {
+  html.candado body > * { display: none !important; }
+  html.candado body::after {
+    content: "MarkaLab BI · Contenido protegido. La impresión no está permitida.";
+    display: block;
+    padding: 40px;
+    font: 600 16px Inter, Arial, sans-serif;
+  }
+}

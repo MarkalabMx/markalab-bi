@@ -5,7 +5,7 @@ plantillas que ya traen sus gráficas, sus fórmulas y su formato. Estos tres
 archivos son los que construyen y revisan esas plantillas.
 
     marco.py        las piezas comunes: tablero, indicadores, supuestos, gráficas
-    construir.py    un libro por pantalla; escribe public/plantillas/ y lib/plantillas.json
+    construir.py    un libro por pantalla; escribe servidor/plantillas/ y servidor/plantillas.json
     verificar.py    recalcula los libros descargados y los compara contra la plataforma
 
 ## Cambiar un libro

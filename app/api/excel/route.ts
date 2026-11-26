@@ -2,7 +2,16 @@ import { NextRequest } from "next/server";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import JSZip from "jszip";
-import MANIFIESTO from "@/lib/plantillas.json";
+import MANIFIESTO from "@/servidor/plantillas.json";
+import { exigir, cuerpoDe, anotar } from "@/servidor/guardia";
+import { estadoDe, baseDe } from "@/servidor/estado";
+import { analizar } from "@/servidor/copiloto";
+import {
+  libroResumen, libroMapa, libroEjecucion, libroDetalle, libroReporte, libroSimulador, libroEscenario, libroSalud,
+  libroHallazgos,
+} from "@/servidor/libros";
+import { pivotar, DIMENSIONES, MEDIDAS, type Config } from "@/lib/pivot";
+import type { Paquete } from "@/servidor/hojas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -210,13 +219,56 @@ async function mapaDeHojas(zip: JSZip): Promise<Map<string, string>> {
 
 const paraRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-export async function POST(req: NextRequest) {
-  let p: Peticion;
-  try {
-    p = (await req.json()) as Peticion;
-  } catch {
-    return new Response("Petición inválida", { status: 400 });
+/** El navegador dice qué libro quiere y con qué filtros. El libro se arma aquí. */
+function armar(libro: string, cuerpo: Record<string, unknown>): Paquete | null {
+  const e = estadoDe(cuerpo.estado);
+  const b = baseDe(e.filtro);
+  switch (libro) {
+    case "resumen": return libroResumen(b);
+    case "mapa": return libroMapa(b);
+    case "ejecucion": return libroEjecucion(b);
+    case "detalle": return libroDetalle(b);
+    case "simulador": return libroSimulador(b);
+    case "salud": return libroSalud(b);
+    case "hallazgos": return libroHallazgos(b, analizar(b.vista, b.ind, e.filtro.umbral, e.bitacora));
+    case "escenario": {
+      const activo = e.escenarios.find((x) => x.id === e.escenarioId) ?? e.escenarios[0];
+      return libroEscenario(b, activo, e.escenarios);
+    }
+    case "reporte": {
+      const d = (cuerpo.datos && typeof cuerpo.datos === "object" ? cuerpo.datos : {}) as Record<string, unknown>;
+      const c = (d.cfg && typeof d.cfg === "object" ? d.cfg : {}) as Record<string, unknown>;
+      const dims = DIMENSIONES.map((x) => x.id as string);
+      const meds = MEDIDAS.map((x) => x.id as string);
+      const lista = (v: unknown, ok: string[], n: number) =>
+        (Array.isArray(v) ? v : []).filter((x) => typeof x === "string" && ok.includes(x)).slice(0, n);
+      const cfg = {
+        filas: lista(c.filas, dims, 6),
+        columna: typeof c.columna === "string" && dims.includes(c.columna) ? c.columna : undefined,
+        valores: lista(c.valores, meds, 12),
+      } as Config;
+      if (!cfg.filas.length || !cfg.valores.length) return null;
+      const nombre = typeof d.vista === "string" ? d.vista.replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 40) : "";
+      return libroReporte(b, pivotar(b.vista, cfg, b.periodo), cfg, nombre);
+    }
   }
+  return null;
+}
+
+export async function POST(req: NextRequest) {
+  const s = await exigir(req, { tope: [40, 60 * 60 * 1000], nombre: "excel" });
+  if (s instanceof Response) return s;
+  const cuerpo = await cuerpoDe(req);
+  if (!cuerpo) return new Response("Petición inválida", { status: 400 });
+  const pedido = typeof cuerpo.libro === "string" ? cuerpo.libro : "";
+  let p: Paquete | null = null;
+  try {
+    p = armar(pedido, cuerpo);
+  } catch {
+    return new Response("No se pudo armar el libro", { status: 500 });
+  }
+  if (!p) return new Response("Libro desconocido", { status: 400 });
+  anotar("excel", { usuario: s.u, libro: pedido });
 
   const clave = p.plantilla ?? "";
   const libro = LIBROS[clave];
@@ -225,7 +277,7 @@ export async function POST(req: NextRequest) {
 
   let bytes: Buffer;
   try {
-    bytes = await readFile(path.join(process.cwd(), "public", "plantillas", libro.archivo));
+    bytes = await readFile(path.join(process.cwd(), "servidor", "plantillas", libro.archivo));
   } catch {
     return new Response("No se encontró la plantilla", { status: 500 });
   }
@@ -347,7 +399,8 @@ export async function POST(req: NextRequest) {
     headers: {
       "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "content-disposition": `attachment; filename="${nombre}"`,
-      "cache-control": "no-store",
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
     },
   });
 }

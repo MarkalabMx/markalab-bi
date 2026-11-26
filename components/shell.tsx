@@ -8,6 +8,7 @@ import { CORTE, fmt, CORTE_RANGO } from "@/lib/engine";
 import { VERSION } from "@/lib/version";
 import { Filtros } from "./filtros";
 import { CopilotoFlotante } from "./copiloto-flotante";
+import { Candado } from "./candado";
 
 /* Cada grupo lleva su color. No es decoración: en el rail hay ocho pantallas
    seguidas y sin separación visual uno no sabe dónde termina la ejecución del
@@ -69,7 +70,9 @@ const TITULOS: Record<string, [string, string]> = {
   "/ayuda": ["Centro de ayuda", "Guías paso a paso y respuestas sobre el corte vigente"],
 };
 
-export function Shell({ children }: { children: ReactNode }) {
+export type Quien = { nombre: string; rol: "markalab" | "demo"; usuario: string };
+
+export function Shell({ children, quien }: { children: ReactNode; quien: Quien }) {
   const ruta = usePathname();
   const { data, vista, ind, tema, setTema } = useBI();
 
@@ -115,20 +118,17 @@ export function Shell({ children }: { children: ReactNode }) {
           <div>
             {fmt(data.sucursales.length)} sucursales · {data.colecciones.length} colecciones
           </div>
-          <div className="version" title="Versión publicada de la plataforma">
-            Versión {VERSION}
+          <div className="version" title="Versión publicada de la plataforma · sesión abierta">
+            Versión {VERSION} · <span className="quien">{quien.nombre}</span>
           </div>
-          <button
-            className="btn ghost sm"
-            style={{
-              background: "transparent",
-              color: "var(--chrome-ink-2)",
-              borderColor: "rgba(255,255,255,.15)",
-            }}
-            onClick={() => setTema(tema === "dark" ? "light" : "dark")}
-          >
-            {tema === "dark" ? "Tema claro" : "Tema oscuro"}
-          </button>
+          <form method="post" action="/api/salir" className="foot-botones">
+            <button type="button" className="btn ghost sm" onClick={() => setTema(tema === "dark" ? "light" : "dark")}>
+              {tema === "dark" ? "Tema claro" : "Tema oscuro"}
+            </button>
+            <button type="submit" className="btn ghost sm">
+              Cerrar sesión
+            </button>
+          </form>
         </div>
       </nav>
 
@@ -146,6 +146,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
       {/* Disponible desde cualquier pantalla, y consciente de en cuál está. */}
       <CopilotoFlotante />
+      {quien.rol === "demo" ? <Candado quien={quien} /> : null}
     </div>
   );
 }

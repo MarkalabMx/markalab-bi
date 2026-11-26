@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useBI } from "@/lib/store";
-import { Descarga, useBase } from "@/components/descarga";
-import { libroEjecucion } from "@/lib/libros";
+import { Descarga } from "@/components/descarga";
 import { Tile, Chip, Mono, Accion, Tabla, type Col } from "@/components/ui";
 import { Sparkline, Barras } from "@/components/charts";
 import { fmt, money, moneyCorto, PARAMS, type Combo } from "@/lib/engine";
@@ -12,7 +11,6 @@ type Pestana = "todo" | "noresurtir" | "resurtir";
 
 export default function Ejecucion() {
   const { vista, filtro } = useBI();
-  const base = useBase();
   const [tab, setTab] = useState<Pestana>("todo");
 
   const sobre = useMemo(
@@ -298,7 +296,7 @@ export default function Ejecucion() {
       <Descarga
         titulo="Las decisiones de la semana en Excel"
         contenido="No resurtir y resurtir, cada uno en su hoja, con piezas, monto y fórmulas. El umbral y los días objetivo son celdas vivas."
-        armar={() => libroEjecucion(base)}
+        libro="ejecucion"
       />
     </div>
   );

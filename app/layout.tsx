@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Proveedor } from "@/lib/store";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { Shell } from "@/components/shell";
+import { GALLETA, leer } from "@/servidor/sesion";
 
 export const metadata: Metadata = {
   title: "MarkaLab BI · Planeación y ejecución de canal",
@@ -16,7 +19,11 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Segunda comprobación, además del portero: sin sesión no se dibuja ninguna pantalla.
+  const sesion = await leer((await cookies()).get(GALLETA)?.value);
+  if (!sesion) redirect("/acceso");
+  const quien = { nombre: sesion.n, rol: sesion.r, usuario: sesion.u };
   return (
     <html lang="es">
       <head>
@@ -29,7 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <Proveedor>
-          <Shell>{children}</Shell>
+          <Shell quien={quien}>{children}</Shell>
         </Proveedor>
       </body>
     </html>

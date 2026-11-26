@@ -18,7 +18,6 @@ import { useMemo, useState } from "react";
 import { useBI } from "@/lib/store";
 import { Tile, Mono, Tabla, type Col } from "@/components/ui";
 import { CORTE, enPeriodo, etiquetaPeriodo, fmt, fracciones, moneyCorto } from "@/lib/engine";
-import { fuenteActiva } from "@/lib/fuente";
 import { MARCAS, MODELOS, COLECCIONES, marcaPorId, type Modelo } from "@/lib/catalog";
 
 type FilaCadena = {
@@ -37,7 +36,7 @@ export default function Carga() {
   const { data, vista, ind, periodo } = useBI();
   const frac = useMemo(() => fracciones(periodo), [periodo]);
   const [busca, setBusca] = useState("");
-  const fuente = fuenteActiva();
+  const fuente = { etiqueta: "Datos simulados · servidos por la plataforma", productiva: false };
 
   const cadenas: FilaCadena[] = useMemo(() => {
     return data.cadenas.map((cad) => {

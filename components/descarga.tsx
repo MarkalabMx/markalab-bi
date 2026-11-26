@@ -10,20 +10,14 @@
  */
 
 import { useState, type ReactNode } from "react";
-import { descargar, type Paquete } from "@/lib/excel";
+import { descargar } from "@/lib/servidor";
 import { useBI } from "@/lib/store";
-import type { Base } from "@/lib/libros";
-
-/** Lo que todo libro necesita del tablero: el alcance, el corte y los filtros. */
-export function useBase(): Base {
-  const { vista, data, ind, filtro } = useBI();
-  return { vista, data, ind, filtro };
-}
 
 export function Descarga({
   titulo,
   contenido,
-  armar,
+  libro,
+  datos,
   etiqueta = "Descargar en Excel",
   extra,
 }: {
@@ -31,19 +25,22 @@ export function Descarga({
   titulo: string;
   /** Qué trae adentro, en una línea. */
   contenido: string;
-  /** Arma el paquete en el momento del clic, con los filtros que haya. */
-  armar: () => Paquete;
+  /** Qué libro se le pide al servidor. Lo arma él, con los filtros que haya en el momento del clic. */
+  libro: string;
+  /** Lo que ese libro necesita además de los filtros: la tabla armada en Reportes. */
+  datos?: unknown;
   etiqueta?: string;
   /** Otros botones de la misma barra. */
   extra?: ReactNode;
 }) {
+  const { controles } = useBI();
   const [estado, setEstado] = useState<"" | "armando" | "listo" | "error">("");
 
   async function bajar() {
     if (estado === "armando") return;
     setEstado("armando");
     try {
-      await descargar(armar());
+      await descargar(libro, controles, datos);
       setEstado("listo");
       setTimeout(() => setEstado(""), 2600);
     } catch {
